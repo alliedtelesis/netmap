@@ -120,7 +120,11 @@ static bool ipt_ipv4_route(struct net *net, struct sk_buff *skb)
 	memset(&fl4, 0, sizeof(fl4));
 	fl4.daddr = iph->daddr;
 	fl4.saddr = iph->saddr;
+#ifdef NETMAP_LINUX_HAVE_FLOWI4_DSCP
+	fl4.flowi4_dscp = inet_dsfield_to_dscp(RT_TOS(iph->tos));
+#else
 	fl4.flowi4_tos = RT_TOS(iph->tos);
+#endif
 	fl4.flowi4_mark = skb->mark;
 	fl4.flowi4_oif = skb->skb_iif;
 	fl4.flowi4_scope = RT_SCOPE_UNIVERSE;
@@ -649,15 +653,14 @@ static int create_ifc_pipe(struct xt_nmring_info *info,
 	priv->net = net;
 	priv->hooknum = hooknum;
 	priv->percpu_recursion = alloc_percpu(int);
-	strncpy(priv->name, pipe, IFNAMSIZ);
+	strscpy(priv->name, pipe, IFNAMSIZ + 1);
 	INIT_LIST_HEAD(&priv->list);
 	list_add(&priv->list, &ipt_netmap_pipes.list);
 
 	/* Register the pipe */
 	nmr = nm_os_malloc(sizeof(struct nmreq));
 	nmr->nr_version = NETMAP_API;
-	strncpy(nmr->nr_name, pipe, sizeof(nmr->nr_name) - 1);
-	nmr->nr_name[sizeof(nmr->nr_name) - 1] = '\0';
+	strscpy(nmr->nr_name, pipe, sizeof(nmr->nr_name));
 	nmr->nr_version = NETMAP_API;
 	nmr->nr_flags = NR_REG_PIPE_MASTER;
 	nmr->nr_arg1 = 1;

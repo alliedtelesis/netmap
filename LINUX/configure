@@ -2066,6 +2066,17 @@ EOF
 	}
 EOF
 
+  # whether to use flowi4_dscp or flowi4_tos
+  add_test 'have FLOWI4_DSCP' <<EOF
+	#include <net/flow.h>
+
+	void dummy(struct flowi4 *fl4)
+	{
+		fl4->flowi4_dscp = 0;
+	}
+EOF
+
+
   #####################################################
   # checks related to drivers                         #
   #####################################################
