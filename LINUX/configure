@@ -482,7 +482,7 @@ EOF
 else
 
 all:
-	\$(MAKE) -C $ksrc M=\$\$PWD EXTRA_CFLAGS="\$(EXTRA_CFLAGS)" $kopts
+	\$(MAKE) -C $ksrc M=\$\$PWD ccflags-y="\$(EXTRA_CFLAGS)" $kopts
 endif
 EOF
 	} > "$TMPDIR"/Makefile
@@ -548,10 +548,10 @@ TOBUILD := \$(filter-out \$(C_DRIVERS),\$(S_DRIVERS))
 all: \$(S_DRIVERS:%=get-%) \$(TOBUILD:%=build-%) \$(TOBUILD:%=tests-%) \$(I_DRIVERS:%=patch-%) tests
 
 tests:
-	+\$(MAKE) -C $ksrc M=\$\$PWD EXTRA_CFLAGS="\$(WARN_CFLAGS)" $kopts NETMAP_ALL=m
+	+\$(MAKE) -C $ksrc M=\$\$PWD ccflags-y="\$(WARN_CFLAGS)" $kopts NETMAP_ALL=m
 
 test__%:
-	\$(MAKE) -C $ksrc M=\$\$PWD EXTRA_CFLAGS="\$(WARN_CFLAGS)" $kopts NETMAP_ALL=m \$@.o
+	\$(MAKE) -C $ksrc M=\$\$PWD ccflags-y="\$(WARN_CFLAGS)" $kopts NETMAP_ALL=m \$@.o
 
 -include $BUILDDIR/extdrv-versions.mak
 -include $BUILDDIR/default-config.mak
@@ -574,7 +574,7 @@ patch-$d: get-$d
 	\$(foreach p,\$($d@patch),patch --quiet --force -p1 < \$(p);)
 	touch patch-$d
 tests-$d: build-$d
-	+\$(MAKE) -C $ksrc M=\$\$PWD EXTRA_CFLAGS="\$(WARN_CFLAGS)" $kopts NETMAP_ALL=n NETMAP_$d=m
+	+\$(MAKE) -C $ksrc M=\$\$PWD ccflags-y="\$(WARN_CFLAGS)" $kopts NETMAP_ALL=n NETMAP_$d=m
 EOF
 	done
 	echo endif >> "$TMPDIR"/Makefile
@@ -1456,10 +1456,7 @@ EOF
   add_test 'have HRTIMER_MODE_REL' <<EOF
 	#include <linux/hrtimer.h>
 
-	void dummy(struct hrtimer *timer, clockid_t which_clock)
-	{
-	        hrtimer_init(timer, which_clock, HRTIMER_MODE_REL);
-	}
+	int dummy = HRTIMER_MODE_REL;
 EOF
 
   # check for IFF_LIVE_ADDR_CHANGE
@@ -2019,6 +2016,30 @@ EOF
 
 	u64 dummy(void) {
 		return NETIF_F_LLTX;
+	}
+EOF
+
+  # check for hrtimer_setup
+  add_test 'have HRTIMER_SETUP' <<EOF
+	#include <linux/hrtimer.h>
+
+	void dummy(struct hrtimer *timer,
+		enum hrtimer_restart (*function)(struct hrtimer *),
+		clockid_t clock_id, enum hrtimer_mode mode)
+	{
+		hrtimer_setup(timer, function, clock_id, mode);
+	}
+EOF
+
+  # check for sockaddr_unsized
+  add_test 'have SOCKADDR_UNSIZED' <<EOF
+	#include <linux/net.h>
+
+	int dummy(struct socket *sock,
+		struct sockaddr_unsized *sa,
+		int sa_len)
+	{
+		return kernel_bind(sock, sa, sa_len);
 	}
 EOF
 
